@@ -12,85 +12,47 @@
 
 ---
 
-这份主页不写自我评价。结论都在代码里，下面给出索引。
-
-#### 一次对话请求，要过五道关
+#### 我的能力是五层，从上到下变厚
 
 ```mermaid
-flowchart LR
-    U([前端 · SSE]) --> A[AG-UI 接入]
-    A --> R[ReAct Agent]
-    R --> Q{额度校验}
-    Q -- 不足 --> X([优雅终止])
-    Q -- 通过 --> M[模型调用]
-    M --> T[工具执行]
-    T -. 高危操作 .-> H[HITL 二次确认]
-    R --> C[(对话检查点)]
-    R --> D[(MySQL)]
-    F[MyBatis 租户拦截] -. tenant_id 行级过滤 .- D
+flowchart TB
+    L1["交互层 &nbsp; Vue 3 · TypeScript · 流式渲染"]
+    L2["智能层 &nbsp; Agent 编排 · 工具调用 · 人工确认"]
+    L3["服务层 &nbsp; Spring Boot · 权限模型 · 多租户隔离"]
+    L4["数据层 &nbsp; MySQL 建模 · Redis · 迁移版本化"]
+    L5["交付层 &nbsp; Docker · 多模块构建 · 接口文档"]
+    L1 --> L2 --> L3 --> L4 --> L5
 ```
 
-每一道关都不是"接上就行"，都有一处必须做的判断：
-
-| 关卡 | 真正的难点 | 实现 |
-| --- | --- | --- |
-| 租户隔离 | 过滤条件不能散落在业务 SQL 里 | [`ProjectTenantLineHandler`](https://github.com/byebye1103/ai-saas-starter/blob/main/common/src/main/java/com/byebye0316/common/config/ProjectTenantLineHandler.java) |
-| 流式回答 | 断线、刷新后对话不能丢 | [`BusinessTableCheckpointSaver`](https://github.com/byebye1103/ai-saas-starter/blob/main/business/src/main/java/com/byebye0316/business/ai/checkpoint/BusinessTableCheckpointSaver.java) |
-| 工具调用 | 模型不该直接改数据 | [`ToolApproval.vue`](https://github.com/byebye1103/ai-saas-starter/blob/main/frontend/src/views/Chat/ToolApproval.vue) |
-| 成本 | 额度要在调用前拦，不是事后算 | [`QuotaInterceptor`](https://github.com/byebye1103/ai-saas-starter/blob/main/business/src/main/java/com/byebye0316/business/ai/interceptor/QuotaInterceptor.java) |
-| 工具生效 | 入库、装配、执行要成一条链 | [`AiToolMountService`](https://github.com/byebye1103/ai-saas-starter/blob/main/core/src/main/java/com/byebye0316/core/tool/runtime/AiToolMountService.java) |
-
-#### 三处取舍，说明我怎么想问题
-
-<details>
-<summary><b>租户过滤写在拦截器，而不是每个 Mapper</b></summary>
-
-业务代码里出现 `where tenant_id = ?` 的那天，就是漏加条件的开始。改用 MyBatis 的 `TenantLineHandler` 在 SQL 改写层统一注入，并对平台级表（`sys_tenant`、`app_menu`、字典）做白名单豁免。
-
-代价是调试时看到的 SQL 与写的 SQL 不一致，因此接入 `p6spy` 输出实际执行语句。
-
-```java
-public Expression getTenantId() {
-    return new StringValue(TenantContextHolder.get());
-}
-```
-
-</details>
-
-<details>
-<summary><b>额度不足时返回一条助手消息，而不是抛异常</b></summary>
-
-`QuotaInterceptor` 挂在 `ModelInterceptor` 上：余额为零时直接产出一条"额度已用尽"的 `AssistantMessage`，让 ReAct 循环自然收敛。抛异常会打断流式响应，前端只看到断流，用户不知道发生了什么。
-
-</details>
-
-<details>
-<summary><b>前端确认框不是多余的点击</b></summary>
-
-Tool Calling 一旦放开，模型就能触发写操作。高危工具因此走 HITL：先落检查点，再等用户在前端确认，确认后才执行。宁可多一次点击，不可多一次误删。
-
-</details>
+越往下，我花的时间越多。写接口是快的，让接口在租户、权限、额度的约束下不出错是慢的。
 
 #### 技术栈
 
 ```
-后端    Java 21 · Spring Boot 4 · Spring AI · Spring AI Alibaba Graph
-        MyBatis-Plus · Spring Security + JWT · MapStruct
+语言    Java 21（主力）· TypeScript · SQL
+后端    Spring Boot 3 / 4 · Spring Security + JWT · MyBatis-Plus
+        MapStruct · 统一返回体 · 全局异常
+AI 应用 Spring AI · Spring AI Alibaba Graph · Tool Calling
+        AG-UI 流式协议 · 文档解析（Tika / POI / PDFBox）
 数据    MySQL · Redis / Redisson · Flyway · MinIO / RustFS
 前端    Vue 3 · TypeScript · Vite · Pinia · CopilotKit
-工程    Docker Compose · Maven 多模块 · Knife4j · Tika / POI / PDFBox
+工程    Docker Compose · Maven 多模块 · Knife4j · p6spy
 ```
 
-#### 这个项目有多大
+#### 三条我真正执行的习惯
 
-```
-171 个 Java 文件 · 约 1.95 万行 · 46 张表 · 93 个 HTTP 接口 · 47 个页面组件
-```
+**边界先于抽象。** 与其争论该拆几个服务，不如先回答"谁的数据、谁能改"。把身份与租户在入口解析成上下文，比在每个方法签名里传一遍 ID 可靠得多——后者总有人忘。
 
-规模不算大，但每一层都是自己写的：从表结构、租户上下文、Agent 装配，到前端对话与确认弹窗。
+**失败要能解释。** 限流、额度、超时、模型报错，任何一种拒绝都不能变成一条空流或 500。用户需要知道"为什么不行、下一步做什么"，这比日志里多打一行更重要。
+
+**一致性靠机制，不靠自觉。** 凡是需要在 Code Review 里反复提醒的规范，都应该下沉成拦截器、基类或构建期检查。靠记忆维持的约定，三个月后一定退化。
+
+#### 最近在研究
+
+Agent 的工具编排粒度、人机协同的介入时机、长文档进上下文的取舍——都是"能跑"和"敢上线"之间的那一段。
 
 ---
 
 <div align="center">
-<sub>源码：<a href="https://github.com/byebye1103/ai-saas-starter">ai-saas-starter</a> &nbsp;·&nbsp; 有问题欢迎邮件讨论</sub>
+<sub>欢迎邮件交流 LLM 应用的工程化问题</sub>
 </div>
