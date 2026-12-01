@@ -30,13 +30,3 @@
 - 可运维性是默认项：日志、限流、幂等、额度，而不是事后补丁
 - 近期方向：AG-UI 交互协议、Agent 工具编排与人工介入时机
 
----
-
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=byebye1103&hide_title=true&hide_border=true&show_icons=false&include_all_commits=true&bg_color=00000000&text_color=8b949e&title_color=8b949e" />
-  <img height="120" alt="byebye1103 的 GitHub 统计" src="https://github-readme-stats.vercel.app/api?username=byebye1103&hide_title=true&hide_border=true&show_icons=false&include_all_commits=true&bg_color=00000000&text_color=57606a&title_color=57606a" />
-</picture>
-
-</div>
